@@ -66,6 +66,7 @@ fakeroot bash -c '
     chown 0:0 out/rootfs-final-export
     install -m 644 rootfs/image-hostname out/rootfs-final-export/etc/hostname
     install -m 644 rootfs/image-hosts out/rootfs-final-export/etc/hosts
+    install -D -o 0 -g 0 -m 755 scripts/w600d-install-radio-firmware out/rootfs-final-export/usr/local/sbin/w600d-install-radio-firmware
     rm -f out/rootfs-final-export/etc/resolv.conf
     ln -s /run/systemd/resolve/stub-resolv.conf out/rootfs-final-export/etc/resolv.conf
     install -m 644 artifacts/rootfs-package-versions.txt out/rootfs-final-export/usr/share/w600d-package-versions.txt

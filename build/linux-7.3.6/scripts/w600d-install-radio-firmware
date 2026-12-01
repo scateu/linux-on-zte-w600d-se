@@ -1,0 +1,68 @@
+#!/bin/sh
+# Install an owner-supplied, tested Android MT7663S firmware pair for this kernel.
+set -eu
+
+if [ "$#" -ne 1 ] || [ "$(id -u)" -ne 0 ]; then
+    echo "Usage: sudo $0 DIRECTORY_WITH_BOTH_ANDROID_FIRMWARE_FILES" >&2
+    exit 2
+fi
+
+release=$(uname -r)
+case "$release" in
+    7.3.6-w600d-usb-wifi) ;;
+    *) echo "Run this on the W600D USB preview with its patched Bluetooth module." >&2; exit 1 ;;
+esac
+bt=/lib/modules/$release/kernel/net/bluetooth/bluetooth.ko
+if ! grep -aFq 'Read Local Simple Pairing Options advertised but unsupported' "$bt"; then
+    echo "The required W600D Bluetooth 0x100c fix is not installed." >&2
+    exit 1
+fi
+
+src=$1
+dest=/lib/firmware/updates/$release/mediatek
+umask 077
+work=$(mktemp -d)
+new_n9=0
+new_rom=0
+cleanup() {
+    status=$?
+    trap - EXIT
+    if [ "$status" -ne 0 ]; then
+        [ "$new_n9" -eq 0 ] || rm -f -- "$dest/mt7663_n9_v3.bin"
+        [ "$new_rom" -eq 0 ] || rm -f -- "$dest/mt7663pr2h.bin"
+    fi
+    rm -rf -- "$work"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+install -m 0600 -- "$src/WIFI_RAM_CODE_MT7663.bin" "$work/mt7663_n9_v3.bin"
+install -m 0600 -- "$src/mt7663_patch_e2_hdr.bin" "$work/mt7663pr2h.bin"
+(cd "$work"; sha256sum -c <<'HASHES'
+efc90bf73546475dad162d0952ebf452fd60123d9a22f54063d6d70b1bc41c27  mt7663_n9_v3.bin
+7922b5b836bc0570704eae9b365b8c84b2d9fe7f1ad6148a01071c9191dcdb54  mt7663pr2h.bin
+HASHES
+)
+
+install -d -m 0755 -- "$dest"
+exec 9>"$dest/.w600d-radio-install.lock"
+flock -x 9
+for name in mt7663_n9_v3.bin mt7663pr2h.bin; do
+    if [ -e "$dest/$name" ] || [ -L "$dest/$name" ]; then
+        if [ -L "$dest/$name" ] || ! cmp -s "$work/$name" "$dest/$name"; then
+            echo "Refusing to overwrite $dest/$name" >&2
+            exit 1
+        fi
+    fi
+done
+if [ ! -e "$dest/mt7663_n9_v3.bin" ]; then
+    new_n9=1
+    install -m 0600 -- "$work/mt7663_n9_v3.bin" "$dest/mt7663_n9_v3.bin"
+fi
+if [ ! -e "$dest/mt7663pr2h.bin" ]; then
+    new_rom=1
+    install -m 0600 -- "$work/mt7663pr2h.bin" "$dest/mt7663pr2h.bin"
+fi
+printf '\nInstalled the verified pair under %s.\n' "$dest"
+echo 'Shut the laptop down fully, then power it back on. No live reset was performed.'
