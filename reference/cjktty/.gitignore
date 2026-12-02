@@ -1,0 +1,2 @@
+# Keep the 43 MiB glyph input outside the source-only Git repo.
+/cjktty-add-cjk32x32-font-data.patch
