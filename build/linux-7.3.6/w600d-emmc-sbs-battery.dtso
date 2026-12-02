@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+/plugin/;
+
+/* W600D factory I2C0 smart battery; no dependency on a charger driver. */
+&{/i2c@fdd40000} {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	battery@b {
+		compatible = "sbs,sbs-battery";
+		reg = <0x0b>;
+		sbs,i2c-retry-count = <3>;
+		sbs,poll-retry-count = <3>;
+	};
+};
